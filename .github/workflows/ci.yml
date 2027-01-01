@@ -1,7 +1,7 @@
 name: ci
 on:
   pull_request:
-    paths-ignore: ["**.md"]
+    paths-ignore: ["**.md", "docs/**", tools/wiki.py, .github/workflows/wiki.yml]
   workflow_dispatch:
     inputs:
       keep_images:

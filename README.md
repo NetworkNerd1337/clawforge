@@ -62,8 +62,8 @@ On 1 January 2027, with NetClaw commit `816931ce`.
 
 | Check | Where | Result |
 |---|---|---|
-| NetClaw installs on Debian 13 arm64, and its tool servers start | Both arm64 images, GitHub Actions | pyATS 45 tools, GAIT 23, Junos 10, subnet calculator 1. NetBox, NVD and multivendor need your credentials. |
-| First start, setup file, encrypted keys, signed skills, agent answers on HTTPS | Generic arm64 image in QEMU | Passed |
+| NetClaw installs on Debian 13 arm64, and its tool servers start | All images, GitHub Actions | pyATS 45 tools, GAIT 23, Junos 10, subnet calculator 1. NetBox, NVD and multivendor need your credentials. |
+| First start, setup file, encrypted keys, signed skills, agent answers on HTTPS | Generic images for arm64 and x86 in QEMU | Passed |
 | A good update goes to slot B, starts there, and is kept | Same | Passed |
 | A broken update undoes itself | Same | Passed |
 | 26 attempts from inside the agent's sandbox, such as adding a skill, editing its configuration or approving its own update | Same | All refused or allowed as intended |

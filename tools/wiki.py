@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the GitHub wiki from README.md and docs/.
+"""Write the GitHub wiki from README.md and docs/. The wiki workflow runs this on main.
 
     git clone https://github.com/NetworkNerd1337/clawforge.wiki.git ../clawforge.wiki
     python3 tools/wiki.py ../clawforge.wiki
