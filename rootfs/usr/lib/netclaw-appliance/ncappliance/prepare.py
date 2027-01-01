@@ -81,8 +81,11 @@ def openclaw_config(settings, profile, capabilities, seed, limits, models):
             "mode": "local", "bind": "lan", "port": GATEWAY_PORT,
             "auth": {"mode": "token", "token": {"source": "env", "provider": "default", "id": "OPENCLAW_GATEWAY_TOKEN"}},
             "tls": {"enabled": True, "certPath": "/run/netclaw/service/tls.crt", "keyPath": "/run/netclaw/service/tls.key"},
-            "controlUi": {"allowedOrigins": [f"https://{settings['hostname']}:{GATEWAY_PORT}",
-                                             f"https://{settings['hostname']}.local:{GATEWAY_PORT}"]},
+            # OpenClaw itself accepts a private IP address that the browser connected to.
+            # Never add localhost: OpenClaw then treats anyone who sends that name as local
+            # and skips the approval on the screen.
+            "controlUi": {"allowedOrigins": [f"https://{name}:{GATEWAY_PORT}" for name in (
+                settings["hostname"], f"{settings['hostname']}.local")]},
             "reload": {"mode": "off"},
         },
         "agents": {"defaults": defaults},

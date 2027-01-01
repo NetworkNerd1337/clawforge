@@ -62,7 +62,7 @@ def openclaw(*args):
         "OPENCLAW_CONFIG_PATH": "/run/netclaw/service/openclaw.json",
         "NODE_EXTRA_CA_CERTS": "/run/netclaw/service/tls.crt",
         "OPENCLAW_GATEWAY_TOKEN": secrets.load()["gateway_token"]}
-    result = subprocess.run([str(SEED / ".local/bin/openclaw"), *args], env=environment, cwd="/", timeout=90,
+    result = subprocess.run([str(SEED / ".local/bin/openclaw"), *args], env=environment, cwd="/", timeout=240,
                             user=identity.pw_uid, group=identity.pw_gid, extra_groups=[], capture_output=True)
     if result.returncode:
         raise ApplianceError(printable(result.stderr.decode(errors="replace").strip()[-200:]))
@@ -137,6 +137,7 @@ def show_token():
 
 
 def pair():
+    print("Asking the agent. This can take a moment.")
     pending = json.loads(openclaw("devices", "list", "--json")).get("pending", [])
     if not pending:
         print("No browser is waiting. Open the address above in a browser and enter the token first.")

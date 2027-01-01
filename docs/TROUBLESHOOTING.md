@@ -28,7 +28,7 @@
 |---|---|
 | Certificate warning | Expected: the appliance makes its own certificate. Compare the fingerprint with the screen. |
 | The page does not open | Use `https`, not `http`, and port 18789 |
-| "origin not allowed" or a refused connection in the page | Open the appliance by its IP address, or by the host name from the setup |
+| `Browser origin not allowed` | Open the appliance by its private IP address or its host name, with port 18789. `localhost`, another port, and public addresses are refused. For a forwarded port, see [Run it in a virtual machine](VIRTUAL-MACHINE.md#with-a-forwarded-port). |
 | Waiting for pairing | Choose **Approve a browser** on the screen |
 
 ## Agent

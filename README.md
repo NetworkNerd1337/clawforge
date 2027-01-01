@@ -2,7 +2,8 @@
 
 ClawForge builds an appliance image that starts straight into
 [NetClaw](https://github.com/automateyournetwork/netclaw), John Capobianco's network engineering
-agent, on the OpenClaw runtime. It targets the Raspberry Pi 5 and also UEFI arm64 boards.
+agent, on the OpenClaw runtime. It targets the Raspberry Pi 5, and also runs on UEFI arm64 boards
+and in virtual machines.
 
 - No shell, desktop or SSH. You use the agent in a browser, and a small menu on the attached screen.
 - The root filesystem is read-only and verified block by block.
@@ -13,138 +14,72 @@ agent, on the OpenClaw runtime. It targets the Raspberry Pi 5 and also UEFI arm6
 
 **Status:** see [What has been tested](#what-has-been-tested). It has not run on a real Pi 5 yet.
 
-## Build
+![The appliance's screen after setup](docs/images/screen.png)
 
-On Debian 13 or Ubuntu 24.04, with about 25 GB free. An arm64 machine is much faster; on x86,
-`qemu-user-static` runs the arm64 parts.
+This repository is where the project is developed. What you install is the signed disk image that it builds.
+There is no official release yet.
+
+## Quick start
+
+On Debian 13 or Ubuntu 24.04, with about 25 GB free. An arm64 machine is much faster.
 
 ```bash
 sudo apt-get update
 sudo apt-get install -y debootstrap debian-archive-keyring cryptsetup-bin dosfstools mtools fdisk \
   e2fsprogs zstd gpg curl git openssl python3 dpkg
-# Only on an x86 machine:
-sudo apt-get install -y qemu-user-static binfmt-support
+sudo apt-get install -y qemu-user-static binfmt-support      # only on an x86 machine
 
 git clone https://github.com/NetworkNerd1337/clawforge && cd clawforge
 python3 tools/clawforge.py keys keys        # once; back these up, and keep them secret
 sudo ./build-appliance.sh                   # add --with-local-model for the local model
-```
 
-The result is in `out/`:
-
-| File | Use |
-|---|---|
-| `netclaw-rpi5-arm64-<version>.img.zst` | Write this to a card |
-| `update/` | Signed update for appliances that already run |
-| `rootfs-rpi5-arm64-<version>.tar.zst` | The root filesystem, for inspection |
-| `recovery-passphrase.txt` | Store it safely, then delete the file |
-| `image.json`, `packages.txt` | Exactly what went in |
-
-**NetClaw version.** Each build takes the newest commit of NetClaw's `main` branch and records it
-in `image.json`. To repeat a build: `sudo NETCLAW_COMMIT=<commit> SNAPSHOT=20270101T000000Z ./build-appliance.sh`.
-
-## Write it to a card
-
-Use a 16 GB or larger card, or a USB SSD. The Pi 5 needs a bootloader from 2025 or later: on
-Raspberry Pi OS, run `sudo rpi-eeprom-update -a` once first.
-
-```bash
-lsblk                                       # find the card, for example /dev/sdX
+lsblk                                       # find the card. The next line erases it.
 zstdcat out/netclaw-rpi5-arm64-*.img.zst | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress
 ```
 
-This erases the card. Raspberry Pi Imager also works: choose **Use custom**.
+Start the Pi 5 with a screen and keyboard, answer the questions, and open the address on the screen.
+The full walk-through is in [Getting started](docs/GETTING-STARTED.md).
 
-## First start
+## Documentation
 
-**With a screen and keyboard:** connect them and answer the questions.
-
-**Without:** put the card back in your computer. On the `NCCONFIG` partition, copy
-`netclaw-setup.example.json` to `netclaw-setup.json` and fill it in:
-
-```json
-{
-  "provider": "anthropic",
-  "api_key": "your key",
-  "profile": "network-engineering",
-  "hostname": "netclaw",
-  "timezone": "America/New_York",
-  "wifi": { "ssid": "Lab", "psk": "password", "country": "US" },
-  "env": { "NETCLAW_USERNAME": "admin", "NETCLAW_PASSWORD": "device password" }
-}
-```
-
-The appliance reads the file once, stores the secrets encrypted, and erases it. If something is
-wrong it leaves the file and writes the reason to `netclaw-setup-result.txt`.
-
-<details><summary>All settings</summary>
-
-| Setting | Meaning |
+| Guide | For |
 |---|---|
-| `provider` | `anthropic`, `xai`, `openai`, `google`, `openrouter`, `custom` or `local` |
-| `api_key` | The provider's key. Not for `local`. |
-| `model` | Such as `anthropic/claude-sonnet-5`. Empty uses a default. |
-| `base_url` | For `custom`: an OpenAI-compatible address. `model` is then `custom/<id>`. |
-| `local_model` | `qwen3-4b`: adds the local model next to a cloud provider |
-| `profile`, `hostname`, `timezone` | |
-| `wifi` | `ssid`, `psk`, `country`. Leave out for cable. |
-| `address`, `gateway`, `dns` | Fixed address, such as `"10.0.0.5/24"`. Leave out for DHCP. |
-| `update_url`, `catalog_url` | Where updates and extra signed skills come from |
-| `env` | Credentials for NetClaw's tools, such as `NETBOX_URL`, `NETBOX_TOKEN` or `NVD_API_KEY` |
-| `testbed` | The text of a pyATS testbed file, as one JSON string |
-
-</details>
-
-Then:
-
-1. Open `https://<address>:18789/`. The screen shows the address and the certificate fingerprint.
-   Compare the fingerprint, then accept the browser's warning.
-2. Enter the access token: **Show access token** on the screen.
-3. Choose **Approve a browser** on the screen.
-
-Steps 2 and 3 need the appliance's screen once for each new browser. That is deliberate: it is how
-the appliance knows that a person is there.
-
-## Profiles
-
-A profile is one file in `profiles/`. To add one, copy `minimal.json`, change it, and build:
-
-```json
-{
-  "name": "data-center",
-  "description": "Shown to people who choose a profile.",
-  "components": ["pyats", "gait", "netbox"],
-  "skills": ["appliance-control", "pyats-network", "netbox-reconcile"],
-  "mcp_servers": ["pyats-mcp", "gait-mcp", "netbox-mcp"],
-  "capabilities": ["appliance.request", "exec", "net.outbound"],
-  "system_packages": []
-}
-```
-
-- `components` are NetClaw's own names (`scripts/install.sh --list` in NetClaw). Together with
-  `system_packages`, they are installed when the image is **built**, because the root is read-only.
-- `skills` is a list, or `"*"` for all. A skill that is not in the image comes from `catalog_url`.
-- `capabilities` is the most that skills in this profile may ask for. See [docs/SECURITY.md](docs/SECURITY.md).
-- `remote_mcp` adds MCP servers by https address: `{"name": {"url": "https://…"}}`.
-- `openclaw` may add the `channels`, `messages`, `session` and `cron` sections of `openclaw.json`.
-
-To switch on a running appliance, use **Change profile** on the screen. The agent can ask for a
-switch, but a person must approve it there.
-
-**Extra skills without a new image:** put the skill folders in one folder, run
-`python3 tools/clawforge.py catalog my-skills/ catalog/ --key keys/skill.key`, and serve
-`catalog/` at `catalog_url`.
-
-## More
-
-- [Updates and partitions](docs/UPDATES.md)
-- [Security: what is enforced, what is not, secure boot](docs/SECURITY.md)
-- [Recovery over the serial port](docs/RECOVERY.md)
-- [Other boards, and memory for local models](docs/PORTING.md)
+| [Getting started](docs/GETTING-STARTED.md) | Build, write, first start, first browser |
+| [Run it in a virtual machine](docs/VIRTUAL-MACHINE.md) | Mac, QEMU and Proxmox VE |
+| [Configuration](docs/CONFIGURATION.md) | Every setting, providers, examples |
+| [Using the appliance](docs/USING.md) | The screen's menu, the browser, the logs |
+| [Profiles and skills](docs/PROFILES-AND-SKILLS.md) | Add a profile, write and sign a skill |
+| [Updates](docs/UPDATES.md) | Partition diagram, publishing, signing keys |
+| [Security](docs/SECURITY.md) | What is enforced, what is not, secure boot |
+| [Recovery](docs/RECOVERY.md) | Root access over the serial port, wiping |
+| [Troubleshooting](docs/TROUBLESHOOTING.md) | Messages and what they mean |
+| [Architecture](docs/ARCHITECTURE.md) | How the parts fit, and why |
+| [Build reference](docs/BUILD-REFERENCE.md) | Options, pinned versions, repeat builds |
+| [Other boards, and memory](docs/PORTING.md) | New hardware, local model sizes |
+| [Development](docs/DEVELOPMENT.md) | Code layout, tests, releases |
 
 ## What has been tested
 
-Testing is in progress. This section is filled in before the pull request is ready.
+On 1 January 2027, with NetClaw commit `816931ce`.
+
+| Check | Where | Result |
+|---|---|---|
+| NetClaw installs on Debian 13 arm64, and its tool servers start | Both arm64 images, GitHub Actions | pyATS 45 tools, GAIT 23, Junos 10, subnet calculator 1. NetBox, NVD and multivendor need your credentials. |
+| First start, setup file, encrypted keys, signed skills, agent answers on HTTPS | Generic arm64 image in QEMU | Passed |
+| A good update goes to slot B, starts there, and is kept | Same | Passed |
+| A broken update undoes itself | Same | Passed |
+| 26 attempts from inside the agent's sandbox, such as adding a skill, editing its configuration or approving its own update | Same | All refused or allowed as intended |
+| Setup questions on the screen, serial recovery, wipe | x86 stand-in image in QEMU | Passed |
+| A browser with the right token stays out until it is approved on the screen | Same, with Chromium | Passed |
+| Boot files, root hash and initramfs of the Pi 5 image | Without a Pi | Passed |
+
+**Not tested yet:**
+
+- **Anything on a real Raspberry Pi 5**: starting at all, HDMI, Ethernet, Wi-Fi, the `tryboot` one-time start,
+  the watchdog, the serial connector, and the tamper input.
+- UTM and Proxmox VE. QEMU is the same engine that both use, but their steps have not been tried.
+- Real work with a real model key and real network devices.
+- The local model on the appliance, updates from a USB stick, and a skill catalog on a real server.
 
 ## Known limitations
 
@@ -164,11 +99,3 @@ Testing is in progress. This section is filled in before the pull request is rea
 - **Skill signatures last two years** (`SKILL_DAYS`). Install an update before then.
 - **The clock.** A Pi 5 without an RTC battery does not know the time at power-on. Expiry checks
   then use the last saved time or the build time, whichever is later.
-
-## Development
-
-```bash
-python3 -m pytest tests                     # logic tests, no root needed
-sudo ./build-appliance.sh --board generic --dev-console --keep-work
-sudo python3 tests/boot_test.py out --work vm --shots shots      # boots it in QEMU
-```

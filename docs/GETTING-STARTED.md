@@ -15,6 +15,8 @@ waiting for the build.
 
 ## 2. Build the image
 
+To only try it out, you can [download a test image](VIRTUAL-MACHINE.md#test-images-from-github) and go to step 3.
+
 ```bash
 sudo apt-get update
 sudo apt-get install -y debootstrap debian-archive-keyring cryptsetup-bin dosfstools mtools fdisk \
@@ -84,7 +86,8 @@ The first start also makes the data partition and can take a few minutes.
 
 1. Open `https://<address>:18789/`. The appliance's screen shows the address and the certificate's
    fingerprint. Compare the fingerprint, then accept the browser's warning.
-2. On the screen, choose **Show access token**. Enter the token in the browser.
+2. On the screen, choose **Show access token**. Enter the token in the browser as the *Gateway Token*, and
+   select **Connect**.
 3. On the screen, choose **Approve a browser** and pick yours.
 
 Each new browser needs steps 2 and 3 once. That is deliberate: being at the screen is how the

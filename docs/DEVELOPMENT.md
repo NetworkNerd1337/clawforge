@@ -48,8 +48,12 @@ tries, as the agent, to do about 20 things that must be impossible.
 
 ## GitHub Actions
 
-Each pull request runs the logic tests, builds both arm64 images, checks the Pi 5 image, and runs the QEMU
-test. Changes to Markdown files alone do not start it. Images are signed with keys made for that run.
+Each pull request runs the logic tests, builds the Pi 5 image and both generic images, checks the Pi 5 image,
+and runs the QEMU test on the others. Changes to Markdown files alone do not start it. Images are signed with
+keys made for that run.
+
+To try a branch before it is merged, build its images on GitHub: see
+[Test images from GitHub](VIRTUAL-MACHINE.md#test-images-from-github).
 
 ## Change things safely
 

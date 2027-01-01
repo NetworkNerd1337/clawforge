@@ -69,6 +69,8 @@ def validate(raw):
         "catalog_url": _text(raw, "catalog_url", url),
         "address": None, "gateway": None, "dns": [], "wifi": None,
     }
+    if settings["hostname"] == "localhost":
+        raise ApplianceError("hostname cannot be localhost")
     if provider == "custom":
         if not settings["model"] or not settings["model"].startswith("custom/"):
             raise ApplianceError("model is required for a custom provider, in the form custom/<model id>")
@@ -112,13 +114,19 @@ def validate(raw):
     return settings, private
 
 
+def new_token():
+    """A token that a person types from one screen into another: no letters that look alike."""
+    letters = "abcdefghjkmnpqrstuvwxyz23456789"
+    return "-".join("".join(tokens.choice(letters) for _ in range(5)) for _ in range(6))
+
+
 def apply_settings(raw, origin):
     settings, private = validate(raw)
     try:
         previous = secrets.load()
     except ApplianceError:
         previous = {}
-    private["gateway_token"] = previous.get("gateway_token") or tokens.token_urlsafe(24)
+    private["gateway_token"] = previous.get("gateway_token") or new_token()
     if "testbed" not in private and "testbed" in previous:
         private["testbed"] = previous["testbed"]
     secrets.save(private)

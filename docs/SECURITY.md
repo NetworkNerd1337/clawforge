@@ -10,7 +10,7 @@
 | The agent cannot approve updates or profile changes | It can only leave a request. Approval happens on the appliance's own screen. |
 | The agent has only the rights its skills declare | systemd sandboxing, built at each start (below). |
 | Only signed updates install | Ed25519 signature on the manifest, then SHA-256 while writing and again after reading back. |
-| No inbound access except HTTPS on port 18789 | nftables. A new browser also needs approval on the screen. |
+| No inbound access except HTTPS on port 18789 | nftables. A browser needs the access token, and then approval on the screen. |
 
 Skills and updates use separate keys. A leaked skill key cannot sign an update.
 

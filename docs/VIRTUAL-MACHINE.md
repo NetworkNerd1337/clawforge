@@ -14,9 +14,9 @@ start in a virtual machine.
 The guest must have the same kind of processor as the computer. The other kind also runs, by emulation,
 but it is many times slower.
 
-`--arch amd64` is for trying things out. The supported target is arm64.
+The supported target is arm64. `--arch amd64` is for trying things out.
 
-The automatic tests start the arm64 generic image in QEMU. The steps for UTM and Proxmox below follow
+The automatic tests start both generic images in QEMU. The steps for UTM and Proxmox below follow
 those products' documentation and **have not been tried by this project yet**.
 
 ## What the machine needs
@@ -26,7 +26,7 @@ those products' documentation and **have not been tried by this project yet**.
 | Firmware | UEFI with stored variables (OVMF or AAVMF). Secure Boot **off**. |
 | Processor and memory | 2 cores or more, 4 GB or more |
 | Disk | The unpacked `.img` as a VirtIO disk, made 16 GB or larger before the first start |
-| Network | VirtIO. Bridged is simplest. With NAT, forward TCP port 18789. |
+| Network | VirtIO. Bridged is simplest. With NAT, see [below](#with-a-forwarded-port). |
 | Screen and keyboard | Needed. The menu is on the screen and not on a serial port. |
 
 The image fills the disk at the first start only. Make the disk as large as you want it before that.
@@ -44,9 +44,7 @@ truncate -s 32G netclaw.img
 
 The package list is in [Getting started](GETTING-STARTED.md#2-build-the-image).
 
-Or let GitHub build a test image: **Actions → ci → Run workflow**, and choose `generic` under *Keep this
-board's test image*. The file is then attached to the run for three days. That image is signed with keys
-that are thrown away, so it can never be updated. Use it only to try things out.
+Or [let GitHub build it](#test-images-from-github).
 
 ## UTM on a Mac with Apple silicon
 
@@ -78,10 +76,22 @@ qemu-system-aarch64 -M virt -enable-kvm -cpu host -smp 4 -m 4096 \
 ```
 
 Keep `vars.fd`: updates use it to start the other slot once. Without `/dev/kvm`, replace
-`-enable-kvm -cpu host` with `-cpu cortex-a76`. Then open `https://localhost:18789/`.
+`-enable-kvm -cpu host` with `-cpu cortex-a76`. This command forwards a port, so read the next section.
 
 For `--arch amd64`, install `qemu-system-x86 ovmf`, and use `qemu-system-x86_64 -M q35` with
 `/usr/share/OVMF/OVMF_CODE_4M.fd` and `OVMF_VARS_4M.fd`.
+
+## With a forwarded port
+
+If the machine is behind NAT, forward port 18789 to **the same port number** on your computer. Then give the
+appliance's host name to your computer, because the page refuses `localhost`:
+
+```bash
+echo "127.0.0.1 netclaw" | sudo tee -a /etc/hosts       # the host name from the setup
+```
+
+Open `https://netclaw:18789/`. `localhost` is refused on purpose: OpenClaw trusts a browser that says it is
+local, and would skip the approval on the screen.
 
 ## Proxmox VE
 
@@ -97,6 +107,21 @@ qm start 900
 ```
 
 `pre-enrolled-keys=0` keeps Secure Boot off. Use the **Console** tab for the menu.
+
+## Test images from GitHub
+
+On GitHub, open **Actions → ci → Run workflow**, choose the branch, and select *Only build, and keep the
+images*. After about 10 minutes, the run's page has these files for 7 days. You must be signed in to GitHub:
+
+| File | For |
+|---|---|
+| `netclaw-rpi5-test-image` | Raspberry Pi 5 |
+| `netclaw-generic-test-image` | Virtual machine on a Mac with Apple silicon, or another arm64 computer |
+| `netclaw-generic-x86-test-image` | Virtual machine on an Intel or AMD computer, or Proxmox VE |
+
+Each is a `.zip` with the `.img.zst` file and its recovery passphrase. **These images are only for trying
+things out.** They are signed with keys that are thrown away, so they can never be updated, and everyone who
+can see the repository can read their recovery passphrase.
 
 ## Differences from a Pi 5
 

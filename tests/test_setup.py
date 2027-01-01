@@ -23,7 +23,7 @@ def test_defaults(setup):
 
 
 @pytest.mark.parametrize("change", [
-    {"provider": "nope"}, {"api_key": ""}, {"api_key": "has space in it"}, {"hostname": "-bad"}, {"hostname": "a\nb"},
+    {"provider": "nope"}, {"api_key": ""}, {"api_key": "has space in it"}, {"hostname": "-bad"}, {"hostname": "localhost"}, {"hostname": "a\nb"},
     {"timezone": "../../etc/shadow"}, {"profile": "../x"}, {"profile": "absent"}, {"surprise": 1},
     {"env": {"LD_PRELOAD": "/x"}}, {"env": {"NODE_OPTIONS": "--require=/x"}}, {"env": {"A": "x\ny"}}, {"env": {"OPENCLAW_HOME": "x"}},
     {"address": "10.0.0.300/24"}, {"dns": ["x"]}, {"wifi": {"ssid": "x", "psk": "short", "country": "US"}},
@@ -60,6 +60,7 @@ def test_shipped_profiles_build_a_config(setup, device, name):
     seed = {"mcp": {"servers": {server: {"command": "x"} for server in profile["mcp_servers"]}}}
     models = json.loads((REPO / "config/models.json").read_text())
     config = prepare.openclaw_config(settings, profile, {"exec"}, seed, {}, models)
+    assert not any("localhost" in item or "127." in item for item in config["gateway"]["controlUi"]["allowedOrigins"])
     assert set(config["mcp"]["servers"]) == set(profile["mcp_servers"])
     assert "group:runtime" not in config["tools"]["deny"]
     assert "sk-test" not in json.dumps(config)

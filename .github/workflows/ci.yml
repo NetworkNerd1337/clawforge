@@ -4,11 +4,10 @@ on:
     paths-ignore: ["**.md"]
   workflow_dispatch:
     inputs:
-      upload_image:
-        description: Keep this board's test image for 3 days (signed with throwaway keys)
-        type: choice
-        options: [none, rpi5, generic]
-        default: none
+      keep_images:
+        description: Only build, and keep the images for 7 days to try out (signed with throwaway keys)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,11 +43,15 @@ jobs:
 
   image:
     needs: checks
+    name: image (${{ matrix.name }})
     strategy:
       fail-fast: false
       matrix:
-        board: [generic, rpi5]
-    runs-on: ubuntu-24.04-arm
+        include:
+          - {name: generic, board: generic, arch: arm64, runner: ubuntu-24.04-arm, qemu: qemu-system-arm qemu-efi-aarch64}
+          - {name: generic-x86, board: generic, arch: amd64, runner: ubuntu-24.04, qemu: qemu-system-x86 ovmf}
+          - {name: rpi5, board: rpi5, arch: arm64, runner: ubuntu-24.04-arm, qemu: ""}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -56,20 +59,32 @@ jobs:
         run: |
           sudo apt-get -qq update
           sudo apt-get -qq install -y --no-install-recommends debootstrap debian-archive-keyring cryptsetup-bin dosfstools \
-            mtools fdisk e2fsprogs zstd gpg qemu-system-arm qemu-efi-aarch64 ipxe-qemu netpbm
+            mtools fdisk e2fsprogs zstd gpg ipxe-qemu netpbm ${{ matrix.qemu }}
       - name: Build
         run: |
+          df -h . | tail -1
           python3 tools/clawforge.py keys keys
+          # Images that people will try must not print their log on the serial port.
           extra=()
-          [ "${{ matrix.board }}" = rpi5 ] || extra=(--dev-console --keep-work)
-          sudo ./build-appliance.sh --board ${{ matrix.board }} --arch arm64 "${extra[@]}"
+          [ "${{ matrix.board }}" = rpi5 ] || [ "${{ inputs.keep_images }}" = true ] || extra=(--dev-console --keep-work)
+          sudo ./build-appliance.sh --board ${{ matrix.board }} --arch ${{ matrix.arch }} "${extra[@]}"
           sudo chown -R "$USER" out
           cat out/image.json out/SHA256SUMS
       - name: Check the Pi 5 image
         if: matrix.board == 'rpi5'
         run: ./tests/check-rpi5-image.sh out
+      - name: Keep the image
+        uses: actions/upload-artifact@v4
+        if: inputs.keep_images
+        with:
+          name: netclaw-${{ matrix.name }}-test-image
+          retention-days: 7
+          compression-level: 0
+          path: |
+            out/netclaw-*.img.zst
+            out/recovery-passphrase.txt
       - name: Boot, update and roll back in QEMU
-        if: matrix.board == 'generic'
+        if: matrix.board == 'generic' && !inputs.keep_images
         run: |
           sudo python3 tests/make_variant.py out good --keys keys --version 999901010000 --probe
           sudo python3 tests/make_variant.py out broken --keys keys --version 999901010001 --broken
@@ -83,7 +98,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: logs-${{ matrix.board }}
+          name: logs-${{ matrix.name }}
           retention-days: 7
           path: |
             out/*.log
@@ -94,10 +109,3 @@ jobs:
             shots
             vm/serial.log
             vm/audit.jsonl
-      - uses: actions/upload-artifact@v4
-        if: inputs.upload_image == matrix.board
-        with:
-          name: netclaw-${{ matrix.board }}-test-image
-          retention-days: 3
-          compression-level: 0
-          path: out/netclaw-${{ matrix.board }}-*.img.zst
