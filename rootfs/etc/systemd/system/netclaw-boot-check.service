@@ -1,0 +1,13 @@
+[Unit]
+Description=Keep a healthy trial boot, or return to the previous version
+ConditionKernelCommandLine=!netclaw.recovery
+After=netclaw-prepare.service netclaw-console.service
+
+[Service]
+Type=exec
+ExecStart=/usr/sbin/netclaw-appliance boot-check
+# If this check itself fails, the saved default is unchanged, so the next restart
+# still returns to the previous version.
+
+[Install]
+WantedBy=multi-user.target

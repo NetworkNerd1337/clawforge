@@ -1,0 +1,54 @@
+{
+  "name": "network-engineering",
+  "description": "Multivendor operations, source of truth, vulnerability lookup, scanning and console cables.",
+  "components": [
+    "pyats",
+    "gait",
+    "subnet-calc",
+    "netbox",
+    "nvd-cve",
+    "multivendor-cli",
+    "junos"
+  ],
+  "skills": [
+    "appliance-control",
+    "gait-session-tracking",
+    "hardware-health-check",
+    "junos-network",
+    "kepner-tregoe-network-troubleshooting",
+    "multivendor-device-query",
+    "multivendor-fleet-ops",
+    "netbox-reconcile",
+    "nvd-cve",
+    "pyats-config-mgmt",
+    "pyats-dynamic-test",
+    "pyats-health-check",
+    "pyats-network",
+    "pyats-parallel-ops",
+    "pyats-routing",
+    "pyats-security",
+    "pyats-state-compare",
+    "pyats-topology",
+    "pyats-troubleshoot",
+    "serial-console",
+    "subnet-calculator"
+  ],
+  "mcp_servers": [
+    "pyats-mcp",
+    "gait-mcp",
+    "subnet-calc-mcp",
+    "netbox-mcp",
+    "nvd-cve-mcp",
+    "multivendor-cli-mcp",
+    "junos-mcp"
+  ],
+  "capabilities": [
+    "appliance.request",
+    "device.serial",
+    "exec",
+    "net.outbound"
+  ],
+  "system_packages": [
+    "python3-serial"
+  ]
+}

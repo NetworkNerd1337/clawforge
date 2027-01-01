@@ -1,0 +1,33 @@
+# Runtime packages for every board.
+systemd
+systemd-sysv
+systemd-resolved
+systemd-timesyncd
+systemd-zram-generator
+dbus
+udev
+kmod
+iproute2
+nftables
+tzdata
+# Verified boot, slots and updates
+initramfs-tools
+cryptsetup-bin
+dmsetup
+e2fsprogs
+dosfstools
+fdisk
+zstd
+openssl
+diffutils
+# What NetClaw and OpenClaw use at run time
+python3
+python3-venv
+ca-certificates
+curl
+git
+gnupg
+openssh-client
+procps
+# Zeroization input
+gpiod

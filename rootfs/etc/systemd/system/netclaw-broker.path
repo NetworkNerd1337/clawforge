@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for requests from the NetClaw agent
+ConditionKernelCommandLine=!netclaw.recovery
+
+[Path]
+DirectoryNotEmpty=/run/netclaw/requests
+
+[Install]
+WantedBy=multi-user.target

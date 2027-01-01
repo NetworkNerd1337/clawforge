@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch for the local wipe trigger
+
+[Path]
+PathExists=/run/netclaw-zeroize
+
+[Install]
+WantedBy=multi-user.target

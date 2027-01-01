@@ -1,0 +1,5 @@
+linux-image-rpi-2712
+firmware-brcm80211
+wpasupplicant
+wireless-regdb
+rfkill

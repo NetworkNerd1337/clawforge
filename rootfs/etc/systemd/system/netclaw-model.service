@@ -1,0 +1,31 @@
+[Unit]
+Description=Local language model (llama.cpp)
+ConditionPathExists=/opt/llama/bin/llama-server
+ConditionPathExists=/run/netclaw/local-model.env
+StartLimitIntervalSec=0
+
+[Service]
+EnvironmentFile=/run/netclaw/local-model.env
+ExecStartPre=+/usr/sbin/netclaw-appliance fetch-model ${MODEL_NAME}
+ExecStart=/opt/llama/bin/llama-server --model ${MODEL_FILE} --alias ${MODEL_NAME} --ctx-size ${MODEL_CONTEXT} \
+    --host 127.0.0.1 --port 8081 --parallel 1 --jinja --no-webui
+TimeoutStartSec=2h
+Restart=on-failure
+RestartSec=60
+DynamicUser=yes
+# Under memory pressure the model goes first and the agent stays.
+OOMScoreAdjust=800
+Nice=5
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+InaccessiblePaths=/data/appliance /var/lib/netclaw
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+SystemCallFilter=@system-service

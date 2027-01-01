@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+case "${1:-}" in prereqs) echo ""; exit 0 ;; esac
+. /usr/share/initramfs-tools/hook-functions
+# The initramfs shell and its small built-in tools differ between distributions, and
+# some lack options or whole commands. The boot scripts call these full versions.
+for tool in /usr/sbin/veritysetup /usr/sbin/mkfs.ext4 /usr/sbin/e2fsck /usr/sbin/sfdisk /usr/bin/cmp /usr/bin/dd \
+  /usr/bin/cat /usr/bin/chmod /usr/bin/chown /usr/bin/mkdir /usr/bin/mount /usr/bin/readlink /usr/bin/sed \
+  /usr/bin/sleep /usr/bin/tr; do
+  copy_exec "$tool" "/netclaw/${tool##*/}"
+done
+mkdir -p "$DESTDIR/etc"
+cp /etc/mke2fs.conf "$DESTDIR/etc/mke2fs.conf"
+for module in dm_verity overlay ext4 crc32c sha256 sha256_generic; do
+  manual_add_modules "$module"
+done
