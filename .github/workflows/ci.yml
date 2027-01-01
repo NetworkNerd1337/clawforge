@@ -5,9 +5,10 @@ on:
   workflow_dispatch:
     inputs:
       upload_image:
-        description: Keep the Pi 5 test image for 3 days (signed with throwaway keys)
-        type: boolean
-        default: false
+        description: Keep this board's test image for 3 days (signed with throwaway keys)
+        type: choice
+        options: [none, rpi5, generic]
+        default: none
 
 permissions:
   contents: read
@@ -94,9 +95,9 @@ jobs:
             vm/serial.log
             vm/audit.jsonl
       - uses: actions/upload-artifact@v4
-        if: inputs.upload_image && matrix.board == 'rpi5'
+        if: inputs.upload_image == matrix.board
         with:
-          name: netclaw-rpi5-test-image
+          name: netclaw-${{ matrix.board }}-test-image
           retention-days: 3
           compression-level: 0
-          path: out/netclaw-rpi5-*.img.zst
+          path: out/netclaw-${{ matrix.board }}-*.img.zst

@@ -25,8 +25,12 @@ class Cancelled(Exception):
 def ask(prompt, default="", hidden=False):
     suffix = f" [{default}]" if default else ""
     try:
-        reader = getpass.getpass if hidden else input
-        answer = reader(f"{prompt}{suffix}: ").strip()
+        if hidden:
+            answer = getpass.getpass(f"{prompt}{suffix}: ").strip()
+        else:
+            # input(prompt) writes the prompt to stderr, which goes to the log and not to the screen.
+            print(f"{prompt}{suffix}: ", end="", flush=True)
+            answer = input().strip()
     except (EOFError, KeyboardInterrupt):
         print()
         raise Cancelled from None
@@ -224,6 +228,7 @@ def main():
     signal.signal(signal.SIGTSTP, signal.SIG_IGN)
     signal.signal(signal.SIGQUIT, signal.SIG_IGN)
     os.umask(0o077)
+    print("\033[2J\033[H", end="")
     while True:
         try:
             status()

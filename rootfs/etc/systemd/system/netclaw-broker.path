@@ -1,7 +1,6 @@
 [Unit]
 Description=Watch for requests from the NetClaw agent
 ConditionKernelCommandLine=!netclaw.recovery
-After=netclaw-prepare.service
 
 [Path]
 DirectoryNotEmpty=/run/netclaw/requests

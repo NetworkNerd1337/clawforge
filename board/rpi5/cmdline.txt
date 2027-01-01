@@ -1,1 +1,1 @@
-root=/dev/mapper/nc-root rootfstype=ext4 ro panic=10 console=tty1 quiet loglevel=3 systemd.show_status=no netclaw.slot=@SLOT@ netclaw.roothash=@ROOTHASH@ netclaw.hashoffset=@HASHOFFSET@
+root=/dev/mapper/nc-root rootfstype=ext4 ro panic=10 fsck.mode=skip console=tty1 quiet loglevel=3 systemd.show_status=no netclaw.slot=@SLOT@ netclaw.roothash=@ROOTHASH@ netclaw.hashoffset=@HASHOFFSET@
