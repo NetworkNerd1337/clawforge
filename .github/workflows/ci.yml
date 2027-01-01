@@ -70,10 +70,10 @@ jobs:
       - name: Boot, update and roll back in QEMU
         if: matrix.board == 'generic'
         run: |
-          sudo python3 tests/make_variant.py out good --keys keys --version 999901010000
+          sudo python3 tests/make_variant.py out good --keys keys --version 999901010000 --probe
           sudo python3 tests/make_variant.py out broken --keys keys --version 999901010001 --broken
           sudo rm -rf out/work
-          sudo python3 tests/boot_test.py out --work vm --good good --broken broken --shots shots --limit 1500
+          sudo python3 tests/boot_test.py out --work vm --good good --probe --broken broken --shots shots --limit 1500
       - name: Convert screenshots
         if: always() && matrix.board == 'generic'
         run: |

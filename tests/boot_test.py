@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Boot a generic image in QEMU and drive it from the outside.
 
-    boot_test.py BUILD_OUT --work DIR [--good UPDATE_DIR] [--broken UPDATE_DIR] [--shots DIR]
+    boot_test.py BUILD_OUT --work DIR [--good UPDATE_DIR [--probe]] [--broken UPDATE_DIR] [--shots DIR]
 
 The appliance has no shell, so this test uses what a person would use: the setup file,
 the network port, and the keyboard and screen. Results are read from the data partition
@@ -167,6 +167,7 @@ def main():
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--good", type=Path)
     parser.add_argument("--broken", type=Path)
+    parser.add_argument("--probe", action="store_true", help="the good update was made with --probe")
     parser.add_argument("--shots", type=Path)
     parser.add_argument("--limit", type=int, default=900)
     args = parser.parse_args()
@@ -238,6 +239,11 @@ def main():
     check("the key is not stored in the clear", "sk-ant" not in raw and len(raw) > 200)
     if args.good:
         check("the good update was kept", ("update.trial", "committed") in events)
+        probe = machine.data("/netclaw/probe.txt").splitlines()
+        if args.probe:
+            bad = [line for line in probe if not line.startswith(("refused", "works"))]
+            check(f"the agent's sandbox held in {len(probe)} probes {bad or ''}", len(probe) > 20 and not bad)
+            check("the agent's own approval was refused", ("agent.request", "deny") in events)
     if args.broken:
         check("the broken update was undone", ("update.trial", "unhealthy") in events and ("update.trial", "rolled-back") in events)
     sys.exit(1 if check.failed else 0)

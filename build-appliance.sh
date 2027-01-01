@@ -219,6 +219,7 @@ print(" ".join(sorted({n for p in sys.argv[1:] for n in json.load(open(p))["comp
     local bundle=/etc/ssl/certs/ca-certificates.crt
     ca=("NODE_EXTRA_CA_CERTS=$bundle" "REQUESTS_CA_BUNDLE=$bundle" "SSL_CERT_FILE=$bundle" "PIP_CERT=$bundle")
   fi
+  write_proxy_files
   # NetClaw's own installer does the work, as its unprivileged user. Its exit code
   # also covers provider keys, which an image must not hold, so its readiness
   # report decides instead.
@@ -237,6 +238,22 @@ print(" ".join(sorted({n for p in sys.argv[1:] for n in json.load(open(p))["comp
   python3 "$REPO/tools/check-netclaw.py" "$ROOTFS/var/lib/netclaw/.openclaw" \
     || { tail -40 "$OUT/netclaw-install.log" >&2; die "NetClaw is not usable"; }
   [ "$WITH_LOCAL_MODEL" != 1 ] || build_llama
+}
+
+# NetClaw's installer drops proxy variables from the environment before it runs package
+# managers, so behind a proxy they need configuration files. add_appliance removes these.
+write_proxy_files() {
+  local proxy=${https_proxy:-${HTTPS_PROXY:-}} home=$ROOTFS/var/lib/netclaw bundle=/etc/ssl/certs/ca-certificates.crt
+  [ -n "$proxy" ] || return 0
+  (
+    umask 077
+    mkdir -p "$home/.config/pip" "$home/.config/uv"
+    printf 'proxy=%s\nhttps-proxy=%s\ncafile=%s\n' "$proxy" "$proxy" "$bundle" >"$home/.npmrc"
+    printf '[global]\nproxy = %s\ncert = %s\n' "$proxy" "$bundle" >"$home/.config/pip/pip.conf"
+    printf 'https-proxy = "%s"\nhttp-proxy = "%s"\n' "$proxy" "$proxy" >"$home/.config/uv/uv.toml"
+    printf '[http]\n\tproxy = %s\n\tsslCAInfo = %s\n' "$proxy" "$bundle" >"$home/.gitconfig"
+  )
+  in_root chown -R netclaw:netclaw /var/lib/netclaw
 }
 
 build_llama() {
@@ -266,7 +283,7 @@ add_appliance() {
   log "Adding the appliance layer"
   local home=${ROOTFS:?}/var/lib/netclaw
   # Leave out caches, logs and anything that looks like a used installation.
-  rm -rf "${home:?}"/.cache "${home:?}"/.npm "${home:?}"/.npmrc "${home:?}"/.bash* "${home:?}"/.profile
+  rm -rf "${home:?}"/.cache "${home:?}"/.npm "${home:?}"/.npmrc "${home:?}"/.config "${home:?}"/.gitconfig "${home:?}"/.bash* "${home:?}"/.profile
   local state=${home:?}/.openclaw
   rm -rf "${state:?}"/logs "${state:?}"/state "${state:?}"/skill-deployment-backups "${state:?}"/pyats-artifacts \
     "${state:?}"/workspace/skills "${state:?}"/openclaw.json.before-*
@@ -331,7 +348,10 @@ FSTAB
   if [ "$BOARD" = rpi5 ]; then in_root systemctl --quiet disable wpa_supplicant.service; fi
   local unwanted
   for unwanted in openssh-server sudo; do
-    if in_root dpkg-query -W "$unwanted" >/dev/null 2>&1; then die "$unwanted must not be in the image"; fi
+    # dpkg also knows packages that are only mentioned, so the exit code says nothing.
+    if in_root dpkg-query -W -f '${db:Status-Status}' "$unwanted" 2>/dev/null | grep -qx installed; then
+      die "$unwanted must not be in the image"
+    fi
   done
 }
 
