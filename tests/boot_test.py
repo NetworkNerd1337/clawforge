@@ -127,7 +127,7 @@ class Machine:
 
     def boots(self):
         text = (self.work / "serial.log").read_text(errors="replace")
-        return [part.split()[0] for part in text.split("Opening verified root, slot ")[1:]]
+        return [part.split()[0] for part in text.split("started from slot ")[1:]]
 
     def stop(self):
         """Power off through the menu, so that everything is saved."""
@@ -222,6 +222,10 @@ def main():
             slots = [*slots, "a" if here == "b" else "b", here]
             update(args.broken, "broken", 1, slots)
         machine.stop()
+    except SystemExit:
+        # The log on the serial port is the only view inside, and CI keeps this output.
+        print(*(machine.work / "serial.log").read_text(errors="replace").splitlines()[-200:], sep="\n")
+        raise
     finally:
         if machine.process and machine.process.poll() is None:
             machine.process.kill()

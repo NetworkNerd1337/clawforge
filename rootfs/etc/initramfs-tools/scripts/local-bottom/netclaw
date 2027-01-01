@@ -7,32 +7,32 @@ case "${1:-}" in prereqs) echo ""; exit 0 ;; esac
 
 # shellcheck disable=SC2154 # rootmnt comes from initramfs-tools
 data="$rootmnt/data"
-if ! mount -t ext4 -o nodev,nosuid,noatime /dev/disk/by-partlabel/NC_DATA "$data"; then
+if ! /netclaw/mount -t ext4 -o nodev,nosuid,noatime /dev/disk/by-partlabel/NC_DATA "$data"; then
   # Start anyway, so that the screen can explain the problem.
   log_warning_msg "The data partition cannot be mounted; nothing will be saved"
-  mount -t tmpfs -o nodev,nosuid,mode=0755 tmpfs "$data"
+  /netclaw/mount -t tmpfs -o nodev,nosuid,mode=0755 tmpfs "$data"
 fi
-mkdir -p /run/netclaw-overlay
-mount -t tmpfs -o mode=0755,size=256M tmpfs /run/netclaw-overlay
+/netclaw/mkdir -p /run/netclaw-overlay
+/netclaw/mount -t tmpfs -o mode=0755,size=256M tmpfs /run/netclaw-overlay
 for name in etc var; do
-  mkdir -p "/run/netclaw-overlay/$name/upper" "/run/netclaw-overlay/$name/work"
-  mount -t overlay -o "lowerdir=$rootmnt/$name,upperdir=/run/netclaw-overlay/$name/upper,workdir=/run/netclaw-overlay/$name/work" \
+  /netclaw/mkdir -p "/run/netclaw-overlay/$name/upper" "/run/netclaw-overlay/$name/work"
+  /netclaw/mount -t overlay -o "lowerdir=$rootmnt/$name,upperdir=/run/netclaw-overlay/$name/upper,workdir=/run/netclaw-overlay/$name/work" \
     overlay "$rootmnt/$name" || panic "cannot create the $name overlay"
 done
 
 umask 022
-mkdir -p "$data/netclaw" "$data/log/netclaw" "$data/system/systemd" "$data/appliance" "$data/catalog/skills" "$data/models"
-chmod 0711 "$data"
-chmod 0700 "$data/appliance" "$data/netclaw"
-owner=$(sed -n 's/^netclaw:[^:]*:\([0-9]*\):\([0-9]*\):.*/\1:\2/p' "$rootmnt/etc/passwd")
-chown "$owner" "$data/netclaw"
-mount -o bind "$data/netclaw" "$rootmnt/var/lib/netclaw"
-mount -o bind "$data/log" "$rootmnt/var/log"
-mount -o bind "$data/system/systemd" "$rootmnt/var/lib/systemd"
-mount -o bind "$data/models" "$rootmnt/opt/models"
+/netclaw/mkdir -p "$data/netclaw" "$data/log/netclaw" "$data/system/systemd" "$data/appliance" "$data/catalog/skills" "$data/models"
+/netclaw/chmod 0711 "$data"
+/netclaw/chmod 0700 "$data/appliance" "$data/netclaw"
+owner=$(/netclaw/sed -n 's/^netclaw:[^:]*:\([0-9]*\):\([0-9]*\):.*/\1:\2/p' "$rootmnt/etc/passwd")
+/netclaw/chown "$owner" "$data/netclaw"
+/netclaw/mount -o bind "$data/netclaw" "$rootmnt/var/lib/netclaw"
+/netclaw/mount -o bind "$data/log" "$rootmnt/var/log"
+/netclaw/mount -o bind "$data/system/systemd" "$rootmnt/var/lib/systemd"
+/netclaw/mount -o bind "$data/models" "$rootmnt/opt/models"
 
 id="$data/system/machine-id"
 if [ ! -s "$id" ]; then
-  tr -d '-' </proc/sys/kernel/random/uuid >"$id"
+  /netclaw/tr -d '-' </proc/sys/kernel/random/uuid >"$id"
 fi
-cat "$id" >"$rootmnt/etc/machine-id"
+/netclaw/cat "$id" >"$rootmnt/etc/machine-id"

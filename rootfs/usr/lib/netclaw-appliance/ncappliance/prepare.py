@@ -8,7 +8,6 @@ import os
 import pwd
 import re
 import shutil
-import subprocess
 from pathlib import Path
 
 from . import catalog, secrets, setup, skills, wipe
@@ -165,8 +164,8 @@ for file in .openclaw/.env .openclaw/workspace/testbed/testbed.yaml; do
   [ -f "$file" ] && [ ! -L "$file" ] || { rm -rf "$file"; : > "$file"; }
 done
 '''
-    subprocess.run(["setpriv", f"--reuid={identity.pw_uid}", f"--regid={identity.pw_gid}", "--clear-groups", "--no-new-privs",
-                    "sh", "-c", script, "prepare-home", HOME, str(SEED), *binds], check=True)
+    run("setpriv", f"--reuid={identity.pw_uid}", f"--regid={identity.pw_gid}", "--clear-groups", "--no-new-privs",
+        "sh", "-c", script, "prepare-home", HOME, SEED, *binds)
 
 
 def service_dropin(capabilities, immutable):

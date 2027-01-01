@@ -17,7 +17,7 @@ Usage: sudo ./build-appliance.sh [options]
   --out DIR              output directory (default: ./out)
   --keys DIR             signing keys from tools/clawforge.py keys (default: ./keys)
   --with-local-model     add llama.cpp for the optional local model
-  --dev-console          also print boot messages on the serial port (testing only)
+  --dev-console          also print the system log on the serial port (testing only)
   --keep-work            keep the unpacked root filesystem after the build
   -h, --help             this text
 
@@ -89,16 +89,11 @@ mount_all() {
   mount -t tmpfs tmpfs "$ROOTFS/run"
   mount -t tmpfs -o mode=1777 tmpfs "$ROOTFS/tmp"
 }
-# Proxy settings pass through, so the build works behind a corporate proxy.
-PROXY_ENV=()
-for name in http_proxy https_proxy no_proxy HTTP_PROXY HTTPS_PROXY NO_PROXY; do
-  [ -z "${!name:-}" ] || PROXY_ENV+=("$name=${!name}")
-done
 # INITRD=No stops the kernel package from building an initramfs; collect_boot makes
 # the real one when the appliance's own hooks are in place.
 in_root() {
   env -i INITRD=No HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive \
-    SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" "${PROXY_ENV[@]}" chroot "${ROOTFS:?}" "$@"
+    SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" chroot "${ROOTFS:?}" "$@"
 }
 apt_install() { in_root apt-get -qq -y -o Dpkg::Use-Pty=0 -o Dpkg::Options::=--force-confold install --no-install-recommends "$@" >/dev/null; }
 fetch() { curl -fsSL --retry 3 --proto '=https' "$1" -o "$2"; }
@@ -138,16 +133,6 @@ build_base() {
   mount_all
   rm -f "${ROOTFS:?}/etc/resolv.conf"
   cp -L /etc/resolv.conf "$ROOTFS/etc/resolv.conf"
-  if [ -n "${BUILD_CA_CERT:-}" ]; then
-    # One or more PEM files, separated by colons, for a proxy that inspects TLS.
-    local certificate number=0 certificates
-    IFS=: read -ra certificates <<<"$BUILD_CA_CERT"
-    for certificate in "${certificates[@]}"; do
-      number=$((number + 1))
-      cp "$certificate" "$ROOTFS/usr/local/share/ca-certificates/build-proxy-$number.crt"
-    done
-    in_root update-ca-certificates >/dev/null 2>&1
-  fi
   {
     echo "deb $mirror $SUITE $COMPONENTS"
     echo "deb $mirror $SUITE-updates $COMPONENTS"
@@ -211,21 +196,16 @@ build_netclaw() {
   git -C "$WORK/netclaw" archive HEAD | tar -x -C "$ROOTFS/opt/netclaw"
   in_root chown -R netclaw:netclaw /opt/netclaw
 
-  local components ca=()
+  local components
   components=$(python3 -c '
 import json, sys
 print(" ".join(sorted({n for p in sys.argv[1:] for n in json.load(open(p))["components"]})))' "$REPO"/profiles/*.json)
-  if [ -n "${BUILD_CA_CERT:-}" ]; then
-    local bundle=/etc/ssl/certs/ca-certificates.crt
-    ca=("NODE_EXTRA_CA_CERTS=$bundle" "REQUESTS_CA_BUNDLE=$bundle" "SSL_CERT_FILE=$bundle" "PIP_CERT=$bundle")
-  fi
-  write_proxy_files
   # NetClaw's own installer does the work, as its unprivileged user. Its exit code
   # also covers provider keys, which an image must not hold, so its readiness
   # report decides instead.
   log "NetClaw components: $components"
   env -i HOME=/var/lib/netclaw USER=netclaw LOGNAME=netclaw TERM=dumb LC_ALL=C.UTF-8 NETCLAW_RUNTIME=openclaw \
-    PATH=/var/lib/netclaw/.local/bin:/opt/node/bin:/usr/bin:/bin COMPONENTS="$components" "${PROXY_ENV[@]}" "${ca[@]}" \
+    PATH=/var/lib/netclaw/.local/bin:/opt/node/bin:/usr/bin:/bin COMPONENTS="$components" \
     "$(command -v chroot)" --userspec=netclaw:netclaw "$ROOTFS" /bin/bash -c '
       set -e
       cd /opt/netclaw
@@ -238,22 +218,6 @@ print(" ".join(sorted({n for p in sys.argv[1:] for n in json.load(open(p))["comp
   python3 "$REPO/tools/check-netclaw.py" "$ROOTFS/var/lib/netclaw/.openclaw" \
     || { tail -40 "$OUT/netclaw-install.log" >&2; die "NetClaw is not usable"; }
   [ "$WITH_LOCAL_MODEL" != 1 ] || build_llama
-}
-
-# NetClaw's installer drops proxy variables from the environment before it runs package
-# managers, so behind a proxy they need configuration files. add_appliance removes these.
-write_proxy_files() {
-  local proxy=${https_proxy:-${HTTPS_PROXY:-}} home=$ROOTFS/var/lib/netclaw bundle=/etc/ssl/certs/ca-certificates.crt
-  [ -n "$proxy" ] || return 0
-  (
-    umask 077
-    mkdir -p "$home/.config/pip" "$home/.config/uv"
-    printf 'proxy=%s\nhttps-proxy=%s\ncafile=%s\n' "$proxy" "$proxy" "$bundle" >"$home/.npmrc"
-    printf '[global]\nproxy = %s\ncert = %s\n' "$proxy" "$bundle" >"$home/.config/pip/pip.conf"
-    printf 'https-proxy = "%s"\nhttp-proxy = "%s"\n' "$proxy" "$proxy" >"$home/.config/uv/uv.toml"
-    printf '[http]\n\tproxy = %s\n\tsslCAInfo = %s\n' "$proxy" "$bundle" >"$home/.gitconfig"
-  )
-  in_root chown -R netclaw:netclaw /var/lib/netclaw
 }
 
 build_llama() {
@@ -338,6 +302,12 @@ tmpfs /tmp tmpfs nosuid,nodev,mode=1777,size=512M 0 0
 FSTAB
   printf '[zram0]\nzram-size = min(ram / 2, 4096)\ncompression-algorithm = zstd\n' >"$ROOTFS/etc/systemd/zram-generator.conf"
   in_root usermod --password '!*' --shell /usr/sbin/nologin root
+  if [ "$DEV_CONSOLE" = 1 ]; then
+    local serial=ttyS0
+    [ "$ARCH" != arm64 ] || serial=ttyAMA0
+    printf '[Journal]\nForwardToConsole=yes\nTTYPath=/dev/%s\nMaxLevelConsole=info\n' "$serial" \
+      >"$ROOTFS/etc/systemd/journald.conf.d/90-dev-console.conf"
+  fi
   in_root systemctl --quiet set-default multi-user.target
   in_root systemctl --quiet mask getty@.service getty.target serial-getty@.service console-getty.service container-getty@.service \
     autovt@.service emergency.service rescue.service emergency.target rescue.target debug-shell.service ctrl-alt-del.target \
@@ -390,10 +360,6 @@ strip_root() {
   in_root apt-get clean
   # The package list is the record of what the image holds.
   in_root dpkg-query -W -f '${Package} ${Version}\n' >"$OUT/packages.txt"
-  if [ -n "${BUILD_CA_CERT:-}" ]; then
-    rm -f "${ROOTFS:?}"/usr/local/share/ca-certificates/build-proxy-*.crt
-    in_root update-ca-certificates --fresh >/dev/null 2>&1
-  fi
   # A read-only system cannot install packages, so apt has no use there.
   in_root dpkg --purge --force-depends --force-remove-essential --force-remove-protected apt >/dev/null 2>&1 || true
   unmount_all

@@ -45,7 +45,7 @@ def boot_check():
     if "netclaw.recovery" in kernel_args():
         return
     try:
-        slots.running()
+        log(f"started from slot {slots.running()}")
     except ApplianceError as error:
         log(f"{error}; skipping the slot check")
         return

@@ -156,6 +156,8 @@ Testing is in progress. This section is filled in before the pull request is rea
 - **Builds are repeatable, not identical.** Debian packages, Node.js and NetClaw can be pinned
   exactly. The Raspberry Pi archive keeps no history, and NetClaw's installer fetches Python
   packages that are not all locked, so two builds can differ.
+- **No proxy support in the build.** NetClaw's installer drops proxy settings before it downloads, so the
+  build machine needs direct internet access.
 - **Python.** Debian 13 has Python 3.13. NetClaw needs 3.10 or newer, and prefers 3.12 for some parts.
 - **Not included:** NetClaw's visual HUD, DefenseClaw, and the draw.io and RFC servers, which download
   code from npm each time they start.

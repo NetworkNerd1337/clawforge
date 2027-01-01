@@ -24,7 +24,7 @@ dd if="$IMAGE" of="$temporary/root" bs=1M skip=$(($(start NC_ROOT_A) / 1048576))
 pass "root filesystem matches the hash on the kernel command line"
 mcopy -i "$boot" ::/initramfs.img "$temporary/initramfs"
 listing=$(lsinitramfs "$temporary/initramfs")
-for file in sbin/veritysetup sbin/mkfs.ext4 sbin/sfdisk scripts/local-top/netclaw scripts/local-bottom/netclaw; do
+for file in sbin/dmsetup rules.d/55-dm.rules netclaw/veritysetup netclaw/mkfs.ext4 netclaw/sfdisk netclaw/cmp netclaw/chown scripts/local-top/netclaw scripts/local-bottom/netclaw; do
   grep -q "$file\$" <<<"$listing" || fail "$file is missing from the initramfs"
 done
 pass "initramfs holds the appliance's boot scripts and tools"

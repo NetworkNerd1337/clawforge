@@ -13,6 +13,7 @@ tzdata
 # Verified boot, slots and updates
 initramfs-tools
 cryptsetup-bin
+dmsetup
 e2fsprogs
 dosfstools
 fdisk
