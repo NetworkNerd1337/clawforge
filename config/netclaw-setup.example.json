@@ -1,0 +1,8 @@
+{
+  "_help": "Copy to netclaw-setup.json, fill in, and leave on this partition. The appliance reads it once and then erases it.",
+  "provider": "anthropic",
+  "api_key": "PASTE-YOUR-KEY",
+  "profile": "minimal",
+  "hostname": "netclaw",
+  "timezone": "UTC"
+}

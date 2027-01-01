@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+case "${1:-}" in prereqs) echo ""; exit 0 ;; esac
+. /usr/share/initramfs-tools/hook-functions
+copy_exec /usr/sbin/veritysetup /sbin
+copy_exec /usr/sbin/mkfs.ext4 /sbin
+copy_exec /usr/sbin/e2fsck /sbin
+copy_exec /usr/sbin/sfdisk /sbin
+copy_exec /usr/bin/cmp /bin
+mkdir -p "$DESTDIR/etc"
+cp /etc/mke2fs.conf "$DESTDIR/etc/mke2fs.conf"
+for module in dm_verity overlay ext4 crc32c sha256 sha256_generic; do
+  manual_add_modules "$module"
+done

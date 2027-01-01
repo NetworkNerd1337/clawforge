@@ -1,0 +1,19 @@
+[Unit]
+Description=Recovery login on the serial port
+ConditionKernelCommandLine=netclaw.recovery
+After=systemd-user-sessions.service
+
+[Service]
+ExecStart=/usr/sbin/netclaw-appliance recovery-login
+Restart=always
+RestartSec=2
+StandardInput=tty
+StandardOutput=tty
+StandardError=tty
+# /dev/console is the serial port in recovery mode (see docs/RECOVERY.md).
+TTYPath=/dev/console
+TTYReset=yes
+Environment=TERM=vt220 HOME=/root
+
+[Install]
+WantedBy=multi-user.target

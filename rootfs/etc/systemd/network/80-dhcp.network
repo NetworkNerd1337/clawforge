@@ -1,0 +1,8 @@
+# Used until setup is complete; prepare writes 10-netclaw.network to /run.
+[Match]
+Type=ether
+
+[Network]
+DHCP=yes
+MulticastDNS=no
+LLMNR=no

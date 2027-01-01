@@ -1,0 +1,102 @@
+name: ci
+on:
+  pull_request:
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+    inputs:
+      upload_image:
+        description: Keep the Pi 5 test image for 3 days (signed with throwaway keys)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get -qq update && sudo apt-get -qq install -y shellcheck zstd python3-pytest
+      - run: shellcheck -x -S warning build-appliance.sh rootfs/etc/initramfs-tools/hooks/netclaw rootfs/etc/initramfs-tools/scripts/*/netclaw
+      - run: python3 -m pytest -q tests
+      - name: The pinned local model still has the pinned hash
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          class Stay(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *_): return None
+          for name, model in json.load(open("config/models.json")).items():
+              try:
+                  reply = urllib.request.build_opener(Stay).open(urllib.request.Request(model["url"], method="HEAD"))
+              except urllib.error.HTTPError as error:
+                  reply = error
+              assert reply.headers["X-Linked-ETag"].strip('"') == model["sha256"], name
+              assert int(reply.headers["X-Linked-Size"]) <= model["max_bytes"], name
+              print(name, "ok")
+          PY
+
+  image:
+    needs: checks
+    strategy:
+      fail-fast: false
+      matrix:
+        board: [generic, rpi5]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y --no-install-recommends debootstrap debian-archive-keyring cryptsetup-bin dosfstools \
+            mtools fdisk e2fsprogs zstd gpg qemu-system-arm qemu-efi-aarch64 ipxe-qemu netpbm
+      - name: Build
+        run: |
+          python3 tools/clawforge.py keys keys
+          extra=()
+          [ "${{ matrix.board }}" = rpi5 ] || extra=(--dev-console --keep-work)
+          sudo ./build-appliance.sh --board ${{ matrix.board }} --arch arm64 "${extra[@]}"
+          sudo chown -R "$USER" out
+          cat out/image.json out/SHA256SUMS
+      - name: Check the Pi 5 image
+        if: matrix.board == 'rpi5'
+        run: ./tests/check-rpi5-image.sh out
+      - name: Boot, update and roll back in QEMU
+        if: matrix.board == 'generic'
+        run: |
+          sudo python3 tests/make_variant.py out good --keys keys --version 999901010000
+          sudo python3 tests/make_variant.py out broken --keys keys --version 999901010001 --broken
+          sudo rm -rf out/work
+          sudo python3 tests/boot_test.py out --work vm --good good --broken broken --shots shots --limit 1500
+      - name: Convert screenshots
+        if: always() && matrix.board == 'generic'
+        run: |
+          sudo chown -R "$USER" shots vm || true
+          for file in shots/*.ppm; do pnmtopng "$file" >"${file%.ppm}.png" && rm "$file"; done || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-${{ matrix.board }}
+          retention-days: 7
+          path: |
+            out/*.log
+            out/*.json
+            out/packages.txt
+            out/SHA256SUMS
+            out/update/manifest.*
+            shots
+            vm/serial.log
+            vm/audit.jsonl
+      - uses: actions/upload-artifact@v4
+        if: inputs.upload_image && matrix.board == 'rpi5'
+        with:
+          name: netclaw-rpi5-test-image
+          retention-days: 3
+          compression-level: 0
+          path: out/netclaw-rpi5-*.img.zst

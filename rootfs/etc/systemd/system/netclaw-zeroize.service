@@ -1,0 +1,7 @@
+[Unit]
+Description=Destroy all keys and state
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/netclaw-appliance zeroize

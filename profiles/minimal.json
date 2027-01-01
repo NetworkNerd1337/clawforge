@@ -1,0 +1,30 @@
+{
+  "name": "minimal",
+  "description": "Cisco device access through pyATS, subnet maths and the GAIT session log.",
+  "components": [
+    "pyats",
+    "gait",
+    "subnet-calc"
+  ],
+  "skills": [
+    "appliance-control",
+    "gait-session-tracking",
+    "pyats-health-check",
+    "pyats-network",
+    "pyats-routing",
+    "pyats-topology",
+    "pyats-troubleshoot",
+    "subnet-calculator"
+  ],
+  "mcp_servers": [
+    "pyats-mcp",
+    "gait-mcp",
+    "subnet-calc-mcp"
+  ],
+  "capabilities": [
+    "appliance.request",
+    "exec",
+    "net.outbound"
+  ],
+  "system_packages": []
+}

@@ -1,0 +1,11 @@
+[Unit]
+Description=Wi-Fi connection
+ConditionPathExists=/run/netclaw/wpa_supplicant.conf
+Wants=sys-subsystem-net-devices-wlan0.device
+After=sys-subsystem-net-devices-wlan0.device
+
+[Service]
+ExecStartPre=-/usr/sbin/rfkill unblock wifi
+ExecStart=/usr/sbin/wpa_supplicant -c /run/netclaw/wpa_supplicant.conf -i wlan0
+Restart=always
+RestartSec=5

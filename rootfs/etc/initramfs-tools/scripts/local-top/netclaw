@@ -1,0 +1,48 @@
+#!/bin/sh
+# Create the data partition on first boot, then open the verified root.
+case "${1:-}" in prereqs) echo "udev"; exit 0 ;; esac
+# shellcheck disable=SC1091
+. /scripts/functions
+
+slot="" roothash="" offset=""
+for argument in $(cat /proc/cmdline); do
+  case "$argument" in
+    netclaw.slot=*) slot=${argument#*=} ;;
+    netclaw.roothash=*) roothash=${argument#*=} ;;
+    netclaw.hashoffset=*) offset=${argument#*=} ;;
+  esac
+done
+case "$slot" in a) root=NC_ROOT_A ;; b) root=NC_ROOT_B ;; *) panic "no NetClaw slot on the kernel command line" ;; esac
+
+modprobe -q dm_verity
+modprobe -q overlay
+tries=0
+while [ ! -e "/dev/disk/by-partlabel/$root" ] || [ ! -e /dev/disk/by-partlabel/NC_DATA ]; do
+  tries=$((tries + 1))
+  [ "$tries" -lt 60 ] || panic "NetClaw partitions not found"
+  sleep 0.5
+done
+udevadm settle --timeout=10 || true
+
+data=$(readlink -f /dev/disk/by-partlabel/NC_DATA)
+# "Empty" means the first 4 MiB are zero, as in a new image or after a wipe. A
+# damaged filesystem is not empty and is never formatted here.
+if dd if="$data" bs=1M count=4 2>/dev/null | cmp -s -n 4194304 - /dev/zero; then
+  log_begin_msg "Creating the data partition"
+  name=$(basename "$data")
+  disk=$(readlink -f "/sys/class/block/$name/..")
+  number=$(cat "/sys/class/block/$name/partition")
+  echo ", +" | sfdisk --no-reread --quiet -N "$number" "/dev/$(basename "$disk")" || true
+  udevadm settle --timeout=10 || true
+  tries=0
+  while [ ! -b "$data" ] && [ "$tries" -lt 20 ]; do tries=$((tries + 1)); sleep 0.5; done
+  mkfs.ext4 -q -F -L NC_DATA -m 1 "$data" || panic "cannot create the data partition"
+  log_end_msg
+else
+  e2fsck -p "$data" >/dev/null 2>&1 || true
+fi
+
+log_begin_msg "Opening verified root, slot $slot"
+veritysetup open "/dev/disk/by-partlabel/$root" nc-root "/dev/disk/by-partlabel/$root" "$roothash" \
+  --hash-offset="$offset" --restart-on-corruption || panic "the root image failed verification"
+log_end_msg

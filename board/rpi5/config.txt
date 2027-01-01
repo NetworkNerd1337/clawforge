@@ -1,0 +1,9 @@
+# Raspberry Pi 5, NetClaw appliance. Each boot partition has its own copy.
+[all]
+arm_64bit=1
+kernel=kernel.img
+initramfs initramfs.img followkernel
+disable_overscan=1
+dtoverlay=vc4-kms-v3d
+disable_fw_kms_setup=1
+dtparam=watchdog=on

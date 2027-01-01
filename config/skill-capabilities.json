@@ -1,0 +1,26 @@
+{
+  "_comment": "Capabilities for NetClaw skills that do not declare their own in SKILL.md. Anything not listed gets exec and net.outbound.",
+  "nmap-network-scan": [
+    "exec",
+    "net.outbound",
+    "net.raw"
+  ],
+  "nmap-scan-management": [
+    "exec",
+    "net.outbound",
+    "net.raw"
+  ],
+  "nmap-service-detection": [
+    "exec",
+    "net.outbound",
+    "net.raw"
+  ],
+  "packet-analysis": [
+    "exec",
+    "net.outbound"
+  ],
+  "subnet-calculator": [
+    "exec"
+  ],
+  "kepner-tregoe-network-troubleshooting": []
+}

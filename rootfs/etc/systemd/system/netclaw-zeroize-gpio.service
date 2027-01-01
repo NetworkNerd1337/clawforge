@@ -1,0 +1,15 @@
+[Unit]
+Description=Wipe when the tamper input is pulled low
+Documentation=file:/opt/netclaw/appliance-docs/SECURITY.md
+# Placeholder: active only if the image was built with ZEROIZE_GPIO set.
+ConditionPathExists=/etc/netclaw/zeroize-gpio.conf
+
+[Service]
+EnvironmentFile=/etc/netclaw/zeroize-gpio.conf
+ExecStart=/usr/bin/gpiomon --num-events 1 --edges falling --bias pull-up --debounce-period 50ms --chip ${GPIO_CHIP} ${GPIO_LINE}
+ExecStopPost=/bin/sh -c 'if [ "$SERVICE_RESULT" = success ] && [ "$EXIT_STATUS" = 0 ]; then : > /run/netclaw-zeroize; fi'
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

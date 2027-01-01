@@ -1,0 +1,16 @@
+[Unit]
+Description=Handle requests from the NetClaw agent
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+# The delay limits how often the agent can make the system do work.
+ExecStart=/usr/sbin/netclaw-appliance broker
+ExecStartPost=/usr/bin/sleep 2
+TimeoutStartSec=2min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
