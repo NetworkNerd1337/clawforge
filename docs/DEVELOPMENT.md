@@ -49,8 +49,11 @@ tries, as the agent, to do about 20 things that must be impossible.
 ## GitHub Actions
 
 Each pull request runs the logic tests, builds the Pi 5 image and both generic images, checks the Pi 5 image,
-and runs the QEMU test on the others. Changes to Markdown files alone do not start it. Images are signed with
+and runs the QEMU test on the others. Changes to the guides alone do not start it. Images are signed with
 keys made for that run.
+
+When the guides change on `main`, a second workflow publishes them to the wiki. Edit them in `docs/`, because
+changes made in the wiki are overwritten.
 
 To try a branch before it is merged, build its images on GitHub: see
 [Test images from GitHub](VIRTUAL-MACHINE.md#test-images-from-github).

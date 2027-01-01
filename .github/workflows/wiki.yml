@@ -1,0 +1,37 @@
+# Publishes README.md and docs/ to the wiki. Edits made in the wiki itself are overwritten.
+name: wiki
+on:
+  push:
+    branches: [main]
+    paths: [README.md, "docs/**", tools/wiki.py, .github/workflows/wiki.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write  # GitHub has no narrower permission for a wiki.
+
+concurrency:
+  group: wiki
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}.wiki
+          path: wiki
+      - run: python3 tools/wiki.py wiki
+      - name: Push if something changed
+        working-directory: wiki
+        run: |
+          git add -A
+          if git diff --cached --quiet; then echo "The wiki is up to date."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Publish the guides from ${GITHUB_SHA::12}"
+          git push
