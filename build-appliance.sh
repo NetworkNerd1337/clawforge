@@ -63,7 +63,7 @@ mkdir -p "$WORK"
 
 unmount_all() {
   local point
-  for point in dev/pts dev proc sys run tmp; do
+  for point in dev/pts dev/shm dev proc sys run tmp; do
     if mountpoint -q "$ROOTFS/$point"; then umount "$ROOTFS/$point" || umount -l "$ROOTFS/$point"; fi
   done
 }
@@ -84,6 +84,8 @@ mount_all() {
   mount -t sysfs -o ro sysfs "$ROOTFS/sys"
   mount --bind /dev "$ROOTFS/dev"
   mount --bind /dev/pts "$ROOTFS/dev/pts"
+  # pyATS imports multiprocessing locks, which need a writable /dev/shm.
+  mount -t tmpfs -o mode=1777 tmpfs "$ROOTFS/dev/shm"
   mount -t tmpfs tmpfs "$ROOTFS/run"
   mount -t tmpfs -o mode=1777 tmpfs "$ROOTFS/tmp"
 }
@@ -137,7 +139,13 @@ build_base() {
   rm -f "${ROOTFS:?}/etc/resolv.conf"
   cp -L /etc/resolv.conf "$ROOTFS/etc/resolv.conf"
   if [ -n "${BUILD_CA_CERT:-}" ]; then
-    cp "$BUILD_CA_CERT" "$ROOTFS/usr/local/share/ca-certificates/build-proxy.crt"
+    # One or more PEM files, separated by colons, for a proxy that inspects TLS.
+    local certificate number=0 certificates
+    IFS=: read -ra certificates <<<"$BUILD_CA_CERT"
+    for certificate in "${certificates[@]}"; do
+      number=$((number + 1))
+      cp "$certificate" "$ROOTFS/usr/local/share/ca-certificates/build-proxy-$number.crt"
+    done
     in_root update-ca-certificates >/dev/null 2>&1
   fi
   {
@@ -363,7 +371,7 @@ strip_root() {
   # The package list is the record of what the image holds.
   in_root dpkg-query -W -f '${Package} ${Version}\n' >"$OUT/packages.txt"
   if [ -n "${BUILD_CA_CERT:-}" ]; then
-    rm -f "${ROOTFS:?}/usr/local/share/ca-certificates/build-proxy.crt"
+    rm -f "${ROOTFS:?}"/usr/local/share/ca-certificates/build-proxy-*.crt
     in_root update-ca-certificates --fresh >/dev/null 2>&1
   fi
   # A read-only system cannot install packages, so apt has no use there.
