@@ -12,8 +12,6 @@ and in virtual machines.
 - You bring a model provider: Anthropic, xAI, OpenAI, Google, OpenRouter, any OpenAI-compatible
   server, or a small local model.
 
-**Status:** see [What has been tested](#what-has-been-tested). It has not run on a real Pi 5 yet.
-
 ![The appliance's screen after setup](docs/images/screen.png)
 
 This repository is where the project is developed. What you install is the signed disk image that it builds.
